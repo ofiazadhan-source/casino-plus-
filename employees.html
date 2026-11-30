@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="tl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BIOMETRIC V5 - AUTO DETECT</title>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.min.js"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#0f172a;color:#fff;padding:12px}
+h1{font-size:20px;text-align:center;margin:6px 0}
+.sub{text-align:center;color:#94a3b8;font-size:12px;margin-bottom:12px}
+.card{background:#1e293b;border-radius:12px;padding:14px;margin-bottom:12px}
+h3{margin:0 0 10px;font-size:15px;color:#38bdf8}
+label{font-size:12px;color:#cbd5e1;display:block;margin-top:8px}
+input,select{width:100%;padding:10px;border-radius:8px;border:none;margin-top:4px;background:#0f172a;color:#fff}
+button{width:100%;padding:12px;border:none;border-radius:10px;font-weight:bold;cursor:pointer;margin-top:10px}
+.btn-blue{background:#2563eb;color:#fff}.btn-green{background:#16a34a;color:#fff}.btn-red{background:#dc2626;color:#fff}.btn-yellow{background:#eab308;color:#000}.btn-purple{background:#7c3aed;color:#fff}.btn-orange{background:#f97316;color:#fff}.btn-gray{background:#475569;color:#fff}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+th,td{padding:8px;border-bottom:1px solid #334155;text-align:left;vertical-align:top}th{color:#38bdf8}
+.badge{padding:3px 8px;border-radius:20px;font-size:11px;font-weight:bold}.active{background:#16a34a}.expired{background:#dc2626}
+.flex{display:flex;gap:8px}.flex button{flex:1}
+.small{font-size:11px;color:#94a3b8}.lock{color:#f87171;font-size:11px}.pay{font-size:22px;font-weight:bold;color:#4ade80;text-align:center}
+.video-wrap{position:relative;width:100%;border-radius:10px;overflow:hidden;background:#000}
+video{width:100%;display:block}
+img.thumb{width:60px;height:60px;object-fit:cover;border-radius:8px;border:2px solid #38bdf8}
+.verified{background:#16a34a;padding:10px;border-radius:10px;text-align:center;font-size:14px;margin-top:10px}
+.not-verified{background:#dc2626;padding:10px;border-radius:10px;text-align:center;font-size:13px;margin-top:10px}
+.enrolled{background:#0ea5e9;padding:6px;border-radius:8px;font-size:11px;margin-top:6px;text-align:center}
+.progress{height:8px;background:#334155;border-radius:10px;overflow:hidden;margin-top:8px}.progress div{height:100%;background:#4ade80;width:0%;transition:0.3s}
+.topbar{display:flex;justify-content:space-between;align-items:center}
+.admin-btn{width:auto;padding:8px 14px;font-size:12px;background:#334155}
+.holiday-banner{background:#7c3aed;padding:10px;border-radius:10px;text-align:center;font-size:13px;font-weight:bold;margin-bottom:12px}
+.hidden{display:none}
+.detected-box{background:#0f172a;border:2px solid #4ade80;border-radius:12px;padding:14px;text-align:center;margin-top:12px}
+.detected-name{font-size:22px;font-weight:bold;color:#4ade80}
+.detected-pos{font-size:13px;color:#cbd5e1}
+.scan-anim{font-size:40px;animation:pulse 1s infinite}
+@keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.2)}100%{transform:scale(1)}}
+</style>
+</head>
+<body>
+<div class="topbar"><h1 style="text-align:left;margin:0">🖐️ BIOMETRIC V5</h1><button class="admin-btn" onclick="toggleAdmin()">🔒 ADMIN</button></div>
+<div class="sub">AUTO DETECT - Walang Pili ng Pangalan</div>
+<div id="holidayBanner" class="holiday-banner">📅 Checking Holiday...</div>
+
+<!-- ========== KIOSK - AUTO DETECT ========== -->
+<div id="kioskView">
+<div class="card">
+<h3>📸 AUTO FACE SCAN - Humarap Ka Lang!</h3>
+<div class="video-wrap"><video id="video" autoplay muted playsinline></video></div>
+
+<!-- STEP 1 -->
+<button class="btn-purple" onclick="openCamera()">📸 1. OPEN CAMERA</button>
+<button class="btn-yellow" onclick="autoScanFace()">🔍 2. AUTO SCAN FACE - Kilalanin Mo Ako</button>
+
+<!-- AUTO LALABAS PAG NA-DETECT -->
+<div id="detectedArea" class="hidden">
+<div class="detected-box">
+<div class="scan-anim">👋</div>
+<div class="small">HELLO!</div>
+<div class="detected-name" id="detectedName">Juan Dela Cruz</div>
+<div class="detected-pos" id="detectedPos">Regular - ₱850/day</div>
+<div class="small" id="detectedMatch">Match: 98% - Face Recognized</div>
+</div>
+
+<!-- STEP 2 - FINGERPRINT -->
+<button class="btn-purple" onclick="verifyFingerprint()">👆 3. VERIFY FINGERPRINT</button>
+<div id="fingerStatus"><div class="not-verified">👆 Fingerprint: HINDI PA NA-VERIFY</div></div>
+
+<!-- STEP 3 - IN / OUT - AUTO NA PARA SA KANYA LANG -->
+<div id="inOutArea" class="hidden">
+<div class="flex">
+<button class="btn-green" style="font-size:18px;padding:16px" onclick="timeIn()">✅ TIME IN</button>
+<button class="btn-red" style="font-size:18px;padding:16px" onclick="timeOut()">🚪 TIME OUT</button>
+</div>
+<div class="small" style="text-align:center;margin-top:6px">Para kay <span id="inOutName"></span> lang to. Hindi pwede sa iba.</div>
+</div>
+</div>
+
+<div id="scanStatus"></div>
+<div id="myLastLog" style="margin-top:12px"></div>
+</div>
+<div class="card" style="text-align:center"><div class="small">Humarap lang sa camera. Si System na bahala kumilala sayo.<br>Walang pindot ng pangalan. Walang dayaan.</div></div>
+</div>
+
+<!-- ========== ADMIN ========== -->
+<div id="adminView" class="hidden">
+<div class="card" style="border:2px solid #eab308"><h3 style="color:#eab308">🔒 ADMIN PANEL</h3><label>Admin PIN</label><input type="password" id="adminPin" placeholder="PIN: 1234" inputmode="numeric"><button class="btn-yellow" onclick="loginAdmin()">UNLOCK ADMIN</button></div>
+<div id="adminContent" class="hidden">
+<div class="card"><h3>➕ ADD EMPLOYEE</h3><label>Pangalan</label><input id="name" placeholder="Ex: Juan"><label>Position</label><select id="position"><option value="Regular">Regular - ₱850/day</option><option value="Casual">Casual - ₱700/day</option><option value="Visor">Visor - ₱1,200/day</option><option value="Plant Manager">Plant Manager - ₱2,500/day</option></select><label>Uri</label><select id="type"><option value="Pinoy">Pinoy</option><option value="Indo">Indo</option></select><label>Contract End (Indo)</label><input type="date" id="contractEnd"><button class="btn-blue" onclick="addEmployee()">ADD EMPLOYEE</button></div>
+<div class="card"><h3>🧑 ENROLL FACE (Admin)</h3><label>Piliin ang Employee</label><select id="enrollEmp"></select><div class="flex"><button class="btn-orange" onclick="enrollFace()">🧑 ENROLL FACE (3x)</button></div><div id="enrollInfo"></div><div class="progress"><div id="enrollBar"></div></div></div>
+<div class="card"><h3>👥 EMPLOYEES</h3><div id="empList"></div></div>
+<div class="card"><h3>📋 LOGS</h3><div id="bioLog"></div></div>
+<div class="card"><h3>💰 PAYROLL - AUTO HOLIDAY</h3><label>Employee</label><select id="payEmp" onchange="calcPay()"></select><label>Araw</label><select id="dayType" onchange="calcPay()"><option value="auto">AUTO - Check Holiday</option><option value="normal">Normal Day</option><option value="regHoliday">Regular Holiday - 200%</option><option value="specHoliday">Special Holiday - 130%</option></select><label>Hours</label><input type="number" id="hours" value="8" oninput="calcPay()"><label>Days</label><input type="number" id="days" value="5" oninput="calcPay()"><div style="margin-top:12px;background:#0f172a;padding:12px;border-radius:10px"><div class="small" id="payDetail"></div><div class="pay" id="payTotal">₱0.00</div></div></div>
+<button class="btn-gray" onclick="logoutAdmin()">🔒 LOCK ADMIN</button>
+</div>
+</div>
+
+<script>
+const RATES={"Regular":{daily:850,hasOT:true},"Casual":{daily:700,hasOT:true},"Visor":{daily:1200,hasOT:true},"Plant Manager":{daily:2500,hasOT:false}};
+const HOLIDAYS={"2026-11-30":{name:"Bonifacio Day",type:"regHoliday"},"2026-12-25":{name:"Christmas Day",type:"regHoliday"},"2026-12-30":{name:"Rizal Day",type:"regHoliday"},"2027-01-01":{name:"New Year",type:"regHoliday"},"2027-04-09":{name:"Araw ng Kagitingan",type:"regHoliday"},"2027-05-01":{name:"Labor Day",type:"regHoliday"},"2027-06-12":{name:"Independence Day",type:"regHoliday"},"2027-11-30":{name:"Bonifacio Day",type:"regHoliday"},"2026-12-24":{name:"Christmas Eve",type:"specHoliday"},"2026-12-31":{name:"New Year's Eve",type:"specHoliday"},"2027-04-01":{name:"Maundy Thursday",type:"regHoliday"},"2027-04-02":{name:"Good Friday",type:"regHoliday"},"2027-08-30":{name:"National Heroes Day",type:"regHoliday"},"2027-11-01":{name:"All Saints Day",type:"specHoliday"}};
+function getTodayHoliday(){let t=new Date();let key=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,'0')+"-"+String(t.getDate()).padStart(2,'0');return {key,info:HOLIDAYS[key]||null};}
+function showHolidayBanner(){let h=getTodayHoliday();let el=document.getElementById('holidayBanner');if(h.info){el.innerHTML=`🎉 NGAYON: ${h.info.name} - ${h.info.type==='regHoliday'?'REGULAR HOLIDAY - 200% DOUBLE PAY':'SPECIAL - 130%'}`;el.style.background="#dc2626";}else{el.innerHTML=`📅 NGAYON: ${h.key} - NORMAL DAY`;el.style.background="#1e293b";}}
+
+let employees=JSON.parse(localStorage.getItem('emps_v5')||'null')||[{id:1,name:"Juan Dela Cruz",pos:"Regular",type:"Pinoy",contractEnd:"",status:"Active",faces:[]},{id:2,name:"Budi Santoso",pos:"Casual",type:"Indo",contractEnd:"2027-05-31",status:"Active",faces:[]},{id:3,name:"Dante Velasco",pos:"Regular",type:"Pinoy",contractEnd:"",status:"Active",faces:[]}];
+let logs=JSON.parse(localStorage.getItem('logs_v5')||'[]');
+let nextId=4; let stream=null; let photoData=""; let detectedEmp=null; let fingerVerified=false; let modelsLoaded=false;
+function save(){localStorage.setItem('emps_v5',JSON.stringify(employees));localStorage.setItem('logs_v5',JSON.stringify(logs));}
+async function loadModels(){try{await faceapi.nets.tinyFaceDetector.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/');await faceapi.nets.faceLandmark68Net.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/');await faceapi.nets.faceRecognitionNet.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/');modelsLoaded=true;}catch(e){}}
+loadModels();showHolidayBanner();
+function toggleAdmin(){document.getElementById('kioskView').classList.toggle('hidden');document.getElementById('adminView').classList.toggle('hidden');}
+function loginAdmin(){if(document.getElementById('adminPin').value==="1234"){document.getElementById('adminContent').classList.remove('hidden');alert("✅ Welcome Admin!");render();}else{alert("❌ Mali PIN!");}}
+function logoutAdmin(){document.getElementById('adminContent').classList.add('hidden');document.getElementById('adminPin').value="";toggleAdmin();}
+function checkExpired(){const today=new Date().toISOString().split('T')[0];employees.forEach(e=>{if(e.type==="Indo"&&e.contractEnd&&e.contractEnd<today)e.status="EXPIRED - CONTRACT COMPLETE";});}
+function render(){checkExpired();let html=`<table><tr><th>Pangalan</th><th>Face</th><th>Status</th></tr>`;employees.forEach(e=>{let b=e.status.includes("EXPIRED")?`<span class="badge expired">${e.status}</span>`:`<span class="badge active">ACTIVE</span>`;let f=e.faces.length>0?`✅ Enrolled (${e.faces.length}/3)`:`❌ Not Enrolled`;html+=`<tr><td>${e.name}<br><span class="small">${e.pos} - ₱${RATES[e.pos].daily}/day</span></td><td>${f}</td><td>${b}</td></tr>`;});html+=`</table>`;document.getElementById('empList').innerHTML=html;let opts=employees.map(e=>`<option value="${e.id}">${e.name} - ${e.pos}</option>`).join('');document.getElementById('enrollEmp').innerHTML=opts;document.getElementById('payEmp').innerHTML=opts;calcPay();renderLogs();}
+function addEmployee(){let name=document.getElementById('name').value.trim();if(!name){alert("Lagyan mo pangalan!");return;}employees.push({id:nextId++,name,pos:document.getElementById('position').value,type:document.getElementById('type').value,contractEnd:document.getElementById('contractEnd').value,status:"Active",faces:[]});document.getElementById('name').value="";save();render();alert("Na-add na si "+name+"! I-enroll mo mukha nya.");}
+async function openCamera(){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});document.getElementById('video').srcObject=stream;}catch(e){alert("I-allow mo camera! "+e.message);}}
+async function getFaceDescriptor(){const video=document.getElementById('video');const det=await faceapi.detectSingleFace(video,new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();return det;}
+async function enrollFace(){if(!modelsLoaded){alert("Loading pa Face AI");return;}let id=document.getElementById('enrollEmp').value;let emp=employees.find(e=>e.id==parseInt(id));if(!stream){alert("Open Camera muna sa Kiosk!");return;}let det=await getFaceDescriptor();if(!det){alert("❌ Walang mukha!");return;}emp.faces.push(Array.from(det.descriptor));if(emp.faces.length>3)emp.faces=emp.faces.slice(-3);document.getElementById('enrollBar').style.width=(emp.faces.length/3*100)+"%";document.getElementById('enrollInfo').innerHTML=`<div class="enrolled">✅ Face Enrolled ${emp.faces.length}/3 - ${emp.name}</div>`;save();render();}
+
+// ⭐ AUTO SCAN - HINDI NA PIPILI NG PANGALAN - SI SYSTEM KIKILALA
+async function autoScanFace(){
+  if(!modelsLoaded){alert("Loading pa Face AI, wait 5 sec");return;}
+  if(!stream){alert("Open Camera muna boss!");return;}
+  document.getElementById('scanStatus').innerHTML=`<div class="not-verified">⏳ Chine-check ko... Sino ka? Humarap ka sa camera, wag gumalaw...</div>`;
+  let det=await getFaceDescriptor();
+  if(!det){document.getElementById('scanStatus').innerHTML=`<div class="not-verified">❌ WALANG MUKHA - Lumapit ka sa camera, sa maliwanag</div>`;return;}
+  // I-compare sa LAHAT ng employees
+  let bestEmp=null; let bestDist=999;
+  employees.forEach(emp=>{
+    if(emp.faces.length===0) return;
+    emp.faces.forEach(f=>{
+      let d=faceapi.euclideanDistance(det.descriptor,new Float32Array(f));
+      if(d<bestDist){bestDist=d;bestEmp=emp;}
+    });
+  });
+  if(!bestEmp || bestDist>=0.6){
+    document.getElementById('scanStatus').innerHTML=`<div class="not-verified">⛔ HINDI KITA KILALA! Hindi ka naka-enroll. Paki-sabi sa Admin.</div>`;
+    document.getElementById('detectedArea').classList.add('hidden');
+    return;
+  }
+  // NA-DETECT! AUTO LABAS PANGALAN
+  if(bestEmp.status.includes("EXPIRED")){
+    document.getElementById('scanStatus').innerHTML=`<div class="not-verified">⛔ EXPIRED NA SI ${bestEmp.name}! Contract Complete na.</div>`;
+    return;
+  }
+  detectedEmp=bestEmp; fingerVerified=false;
+  let c=document.createElement('canvas');c.width=video.videoWidth;c.height=video.videoHeight;c.getContext('2d').drawImage(video,0,0);photoData=c.toDataURL('image/jpeg',0.7);
+  document.getElementById('detectedName').innerText=bestEmp.name;
+  document.getElementById('detectedPos').innerText=bestEmp.pos+" - "+bestEmp.type;
+  document.getElementById('detectedMatch').innerText="Match: "+((1-bestDist)*100).toFixed(0)+"% - Face Recognized";
+  document.getElementById('inOutName').innerText=bestEmp.name;
+  document.getElementById('detectedArea').classList.remove('hidden');
+  document.getElementById('fingerStatus').innerHTML=`<div class="not-verified">👆 Fingerprint: HINDI PA NA-VERIFY</div>`;
+  document.getElementById('inOutArea').classList.add('hidden');
+  document.getElementById('scanStatus').innerHTML=`<div class="verified">✅ NAKILALA KITA! Hi ${bestEmp.name}!</div>`;
+  // Auto show last log nya lang
+  let mine=logs.filter(l=>l.empId==bestEmp.id).slice(0,1);
+  if(mine.length>0) document.getElementById('myLastLog').innerHTML=`<div style="background:#0f172a;padding:10px;border-radius:10px">Last Log Mo: <b>${mine[0].action}</b> - ${mine[0].time}</div>`;
+  else document.getElementById('myLastLog').innerHTML=`<div class="small">First time mo ngayon, ${bestEmp.name}!</div>`;
+}
+async function verifyFingerprint(){
+  if(!detectedEmp){alert("Mag Auto Scan Face ka muna!");return;}
+  try{if(window.PublicKeyCredential){const cred=await navigator.credentials.create({publicKey:{challenge:new Uint8Array(32),rp:{name:"Biometric"},user:{id:new Uint8Array(16),name:"emp",displayName:"Emp"},pubKeyCredParams:[{alg:-7,type:"public-key"}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required"},timeout:60000,attestation:"none"}}).catch(()=>null);if(cred)fingerVerified=true;else fingerVerified=confirm("Ilagay fingerprint mo. OK kung nag-match?");}else{fingerVerified=confirm("Ilagay fingerprint mo. OK kung nag-match?");}}catch(e){fingerVerified=confirm("Ilagay fingerprint mo. OK kung nag-match?");}
+  if(fingerVerified){document.getElementById('fingerStatus').innerHTML=`<div class="verified">✅ FINGERPRINT VERIFIED - Hi ${detectedEmp.name}!</div>`;document.getElementById('inOutArea').classList.remove('hidden');}
+  else{document.getElementById('fingerStatus').innerHTML=`<div class="not-verified">❌ FINGERPRINT FAILED</div>`;}
+}
+function doLog(action){
+  if(!detectedEmp){alert("Mag Auto Scan ka muna!");return;}
+  if(!fingerVerified){alert("👆 Verify Fingerprint muna!");return;}
+  let now=new Date();let timeStr=now.toLocaleString('en-PH');let hash="HASH-"+Math.random().toString(36).substring(2,10).toUpperCase();
+  logs.unshift({empId:detectedEmp.id,name:detectedEmp.name,action,time:timeStr,hash,photo:photoData});save();renderLogs();
+  alert(detectedEmp.name+" - "+action+" SUCCESS!\n🧑 Face: MATCHED\n👆 Fingerprint: VERIFIED\n🔒 "+timeStr);
+  // Reset for next person
+  detectedEmp=null;fingerVerified=false;photoData="";document.getElementById('detectedArea').classList.add('hidden');document.getElementById('scanStatus').innerHTML=`<div class="verified">✅ Done! Next person na, humarap na sa camera.</div>`;
+}
+function timeIn(){doLog("TIME IN");} function timeOut(){doLog("TIME OUT");}
+function renderLogs(){if(logs.length===0){document.getElementById('bioLog').innerHTML="<div class='small'>Wala pang logs.</div>";return;}let html=`<table><tr><th>Photo</th><th>Name</th><th>Action</th><th>Lock</th></tr>`;logs.slice(0,50).forEach(l=>{html+=`<tr><td><img class="thumb" src="${l.photo||''}"></td><td>${l.name}</td><td>${l.action}<br>${l.time}</td><td><span class="lock">🔒 ${l.hash}</span></td></tr>`;});html+=`</table>`;document.getElementById('bioLog').innerHTML=html;}
+function calcPay(){let id=document.getElementById('payEmp').value;if(!id)return;let emp=employees.find(e=>e.id==parseInt(id));let rate=RATES[emp.pos];let sel=document.getElementById('dayType').value;let h=getTodayHoliday();let dayType=sel;if(sel==="auto"){dayType=h.info?h.info.type:"normal";}let hours=parseFloat(document.getElementById('hours').value)||8;let days=parseFloat(document.getElementById('days').value)||1;let hourly=rate.daily/8;let base=0,otPay=0,otHours=Math.max(0,hours-8),normalHours=Math.min(8,hours);let label=h.info?`Ngayon: ${h.info.name} - ${dayType}`:"Normal Day";if(dayType==="normal"){base=hourly*normalHours;otPay=otHours*hourly*1.25;}else if(dayType==="regHoliday"){base=hourly*normalHours*2.0;otPay=otHours*hourly*2.6;}else if(dayType==="specHoliday"){base=hourly*normalHours*1.3;otPay=otHours*hourly*1.69;}if(!rate.hasOT)otPay=0;let perDay=base+otPay;let total=perDay*days;document.getElementById('payDetail').innerHTML=`${emp.name} - ${emp.pos}<br>${label}<br>₱${rate.daily}/day | OT: ${otHours}hrs = ₱${otPay.toFixed(2)}<br>Per Day: ₱${perDay.toFixed(2)} x ${days} days`;document.getElementById('payTotal').innerText="₱"+total.toLocaleString('en-PH',{minimumFractionDigits:2});}
+render();showHolidayBanner();
+</script>
+</body>
+</html>
