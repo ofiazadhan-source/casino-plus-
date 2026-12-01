@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="tl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BIOMETRIC REGISTRATION V6</title>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.min.js"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#0f172a;color:#fff;padding:12px}
+h1{text-align:center;font-size:20px;margin:6px 0}
+.sub{text-align:center;color:#94a3b8;font-size:12px;margin-bottom:12px}
+.card{background:#1e293b;border-radius:12px;padding:14px;margin-bottom:12px}
+h3{margin:0 0 10px;font-size:15px;color:#38bdf8}
+label{font-size:12px;color:#cbd5e1;display:block;margin-top:10px}
+input,select{width:100%;padding:11px;border-radius:8px;border:none;margin-top:4px;background:#0f172a;color:#fff}
+button{width:100%;padding:12px;border:none;border-radius:10px;font-weight:bold;cursor:pointer;margin-top:10px}
+.btn-blue{background:#2563eb;color:#fff}.btn-green{background:#16a34a;color:#fff}.btn-yellow{background:#eab308;color:#000}.btn-purple{background:#7c3aed;color:#fff}.btn-orange{background:#f97316;color:#fff}.btn-red{background:#dc2626;color:#fff}.btn-gray{background:#475569;color:#fff}
+.flex{display:flex;gap:8px}.flex button{flex:1}
+.small{font-size:11px;color:#94a3b8}
+.video-wrap{position:relative;width:100%;border-radius:12px;overflow:hidden;background:#000;border:2px solid #334155}
+video{width:100%;display:block}
+canvas.overlay{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+.progress{height:10px;background:#334155;border-radius:10px;overflow:hidden;margin-top:10px}.progress div{height:100%;background:#4ade80;width:0%;transition:0.3s}
+.step{border:1px solid #334155;border-radius:10px;padding:12px;margin-top:12px}
+.step.done{border-color:#16a34a;background:#14532d}
+.step.active{border-color:#eab308}
+.step-title{font-weight:bold;font-size:14px}
+.ok{background:#16a34a;padding:10px;border-radius:8px;text-align:center;font-size:13px;margin-top:8px}
+.fail{background:#dc2626;padding:10px;border-radius:8px;text-align:center;font-size:13px;margin-top:8px}
+.warn{background:#eab308;color:#000;padding:10px;border-radius:8px;text-align:center;font-size:13px;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+th,td{padding:8px;border-bottom:1px solid #334155;text-align:left;vertical-align:top}th{color:#38bdf8}
+img.thumb{width:60px;height:60px;object-fit:cover;border-radius:8px;border:2px solid #38bdf8}
+.badge{padding:3px 8px;border-radius:20px;font-size:11px;font-weight:bold}.active{background:#16a34a}.expired{background:#dc2626}
+.face-guide{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:55%;height:70%;border:3px dashed #4ade80;border-radius:50%;pointer-events:none}
+</style>
+</head>
+<body>
+<h1>🖐️ BIOMETRIC REGISTRATION</h1>
+<div class="sub">Registration Lang Muna - Walang Payroll, Walang Time In</div>
+<div id="modelStatus" class="card" style="text-align:center;font-size:12px">⏳ Loading Face AI... 5-10 seconds lang boss.</div>
+
+<!-- STEP 1 - INFO -->
+<div class="card">
+<div class="step active" id="step1">
+<div class="step-title">STEP 1: INFO NG EMPLOYEE</div>
+<label>Full Name *</label><input id="regName" placeholder="Ex: Juan Dela Cruz">
+<label>Position</label><select id="regPos"><option value="Regular">Regular - ₱850/day</option><option value="Casual">Casual - ₱700/day</option><option value="Visor">Visor - ₱1,200/day</option><option value="Plant Manager">Plant Manager - ₱2,500/day</option></select>
+<label>Uri</label><select id="regType" onchange="toggleContract()"><option value="Pinoy">Pinoy</option><option value="Indo">Indo</option></select>
+<div id="contractWrap" style="display:none"><label>Contract End (Indo lang)</label><input type="date" id="regContract"></div>
+<button class="btn-blue" onclick="saveStep1()">NEXT - PUNTA SA CAMERA ➡️</button>
+</div>
+
+<!-- STEP 2 - CAMERA + FACE -->
+<div class="step" id="step2">
+<div class="step-title">STEP 2: CAMERA + FACE ENROLL (3x - Harap, Kaliwa, Kanan)</div>
+<div class="video-wrap"><video id="video" autoplay muted playsinline></video><canvas class="overlay" id="overlay"></canvas><div class="face-guide"></div></div>
+<button class="btn-purple" onclick="openCamera()">📸 OPEN CAMERA</button>
+<div class="flex"><button class="btn-orange" onclick="captureFace('HARAP - Tumingin sa camera')">📸 1. HARAP</button><button class="btn-orange" onclick="captureFace('KALIWA - Lingon konti kaliwa')">📸 2. KALIWA</button><button class="btn-orange" onclick="captureFace('KANAN - Lingon konti kanan')">📸 3. KANAN</button></div>
+<div id="faceShots"></div>
+<div class="progress"><div id="faceBar"></div></div>
+<div id="faceStatus"></div>
+<div class="small">Dapat 3/3. Iba-ibang angle para kahit anong lingon nya, kilala pa rin sya.</div>
+</div>
+
+<!-- STEP 3 - FINGERPRINT -->
+<div class="step" id="step3">
+<div class="step-title">STEP 3: FINGERPRINT ENROLL</div>
+<button class="btn-purple" onclick="enrollFingerprint()">👆 ENROLL FINGERPRINT</button>
+<div id="fingerStatus"></div>
+<div class="small">Sa phone, ilagay fingerprint. Sa laptop, pindutin OK kung nag-match.</div>
+</div>
+
+<!-- STEP 4 - SAVE -->
+<div class="step" id="step4">
+<div class="step-title">STEP 4: REVIEW + SAVE</div>
+<div id="reviewBox" style="background:#0f172a;padding:10px;border-radius:8px;font-size:13px">Wala pa. Kumpletuhin mo Step 1-3.</div>
+<button class="btn-green" onclick="saveEmployee()">✅ SAVE EMPLOYEE - TAPOS NA!</button>
+<button class="btn-gray" onclick="resetForm()">🔄 ULIT - Bagong Employee</button>
+</div>
+</div>
+
+<div class="card"><h3>👥 NAKA-REGISTER NA (Naka-save kahit i-refresh)</h3><div id="empList"></div><button class="btn-red" onclick="clearAll()">🗑️ BURAHIN LAHAT (Admin Only)</button></div>
+
+<script>
+const RATES={"Regular":850,"Casual":700,"Visor":1200,"Plant Manager":2500};
+// LOAD - Hindi na mabubura pag refresh
+let employees=JSON.parse(localStorage.getItem('biometric_reg_v6')||'[]');
+if(employees.length===0){employees=[{id:1,name:"Juan Dela Cruz",pos:"Regular",type:"Pinoy",contractEnd:"",status:"Active",faces:[],finger:false,photo:""}];}
+let nextId=employees.length>0?Math.max(...employees.map(e=>e.id))+1:1;
+let stream=null, modelsLoaded=false;
+let draft={name:"",pos:"Regular",type:"Pinoy",contractEnd:"",faces:[],facePhotos:[],finger:false,photo:""};
+function saveToStorage(){localStorage.setItem('biometric_reg_v6',JSON.stringify(employees));}
+async function loadModels(){try{await faceapi.nets.tinyFaceDetector.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/');await faceapi.nets.faceLandmark68Net.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/');await faceapi.nets.faceRecognitionNet.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/');modelsLoaded=true;document.getElementById('modelStatus').innerHTML="✅ Face AI Ready! Pwede ka na mag-enroll.";document.getElementById('modelStatus').style.background="#14532d";}catch(e){document.getElementById('modelStatus').innerHTML="⚠️ Hindi ma-load Face AI. Need internet. Error: "+e.message;}}
+loadModels();
+function toggleContract(){document.getElementById('contractWrap').style.display=document.getElementById('regType').value==="Indo"?"block":"none";}
+function markStep(id,done){document.getElementById(id).classList.toggle('done',done);document.getElementById(id).classList.toggle('active',!done);}
+function saveStep1(){let n=document.getElementById('regName').value.trim();if(n.length<3){alert("Boss, lagyan mo ng totoong pangalan! Min 3 letters.");return;}if(document.getElementById('regType').value==="Indo"&&!document.getElementById('regContract').value){if(!confirm("Indo pero walang Contract End? Tuloy mo pa rin?"))return;}draft.name=n;draft.pos=document.getElementById('regPos').value;draft.type=document.getElementById('regType').value;draft.contractEnd=document.getElementById('regContract').value;markStep('step1',true);document.getElementById('step2').classList.add('active');alert("✅ Step 1 OK! Ngayon, OPEN CAMERA ka na.");updateReview();}
+async function openCamera(){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640},height:{ideal:480}},audio:false});let v=document.getElementById('video');v.srcObject=stream;v.onloadedmetadata=()=>{let c=document.getElementById('overlay');c.width=v.videoWidth;c.height=v.videoHeight;};startBoxLoop();}catch(e){alert("I-allow mo camera boss! "+e.message);}}
+// Live box - para makita kung may mukha ba talaga
+async function startBoxLoop(){let v=document.getElementById('video');let c=document.getElementById('overlay');let ctx=c.getContext('2d');async function loop(){if(!stream)return;if(modelsLoaded&&v.videoWidth>0){try{let det=await faceapi.detectSingleFace(v,new faceapi.TinyFaceDetectorOptions());ctx.clearRect(0,0,c.width,c.height);if(det){let b=det.box;ctx.strokeStyle="#4ade80";ctx.lineWidth=3;ctx.strokeRect(b.x,b.y,b.width,b.height);ctx.fillStyle="#4ade80";ctx.fillRect(b.x,b.y-22,110,22);ctx.fillStyle="#000";ctx.font="bold 13px Arial";ctx.fillText("MUKHA DETECTED",b.x+5,b.y-6);}}catch(e){}}requestAnimationFrame(loop);}loop();}
+async function captureFace(angleLabel){if(!draft.name){alert("Step 1 muna boss! Lagyan mo pangalan.");return;}if(!modelsLoaded){alert("Loading pa Face AI, wait 5 sec.");return;}if(!stream){alert("OPEN CAMERA muna!");return;}if(draft.faces.length>=3){alert("Complete na 3/3!");return;}let v=document.getElementById('video');let det=await faceapi.detectSingleFace(v,new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();if(!det){document.getElementById('faceStatus').innerHTML=`<div class="fail">❌ Walang mukha! Pumasok ka sa green circle, sa maliwanag.</div>`;return;}
+// Check kung parehong mukha lang inulit - bawal magka-pareho ng angle
+if(draft.faces.length>0){let d=faceapi.euclideanDistance(det.descriptor,new Float32Array(draft.faces[draft.faces.length-1]));if(d<0.15){document.getElementById('faceStatus').innerHTML=`<div class="warn">⚠️ Parehong-pareho lang yung huling kuha. Lingon ka konti - ${angleLabel}</div>`;return;}}
+draft.faces.push(Array.from(det.descriptor));
+let cnv=document.createElement('canvas');cnv.width=v.videoWidth;cnv.height=v.videoHeight;cnv.getContext('2d').drawImage(v,0,0);let photo=cnv.toDataURL('image/jpeg',0.7);draft.facePhotos.push(photo);if(!draft.photo)draft.photo=photo;
+document.getElementById('faceBar').style.width=(draft.faces.length/3*100)+"%";
+let shots=draft.facePhotos.map((p,i)=>`<img class="thumb" src="${p}" title="Shot ${i+1}">`).join('');
+document.getElementById('faceShots').innerHTML=`<div style="margin-top:8px;display:flex;gap:6px">${shots}<span class="small" style="align-self:center">${draft.faces.length}/3 - ${angleLabel} OK!</span></div>`;
+document.getElementById('faceStatus').innerHTML=`<div class="ok">✅ ${draft.faces.length}/3 OK - ${angleLabel}</div>`;
+if(draft.faces.length===3){markStep('step2',true);document.getElementById('step3').classList.add('active');alert("✅ FACE COMPLETE 3/3! Ngayon fingerprint naman.");}
+updateReview();}
+async function enrollFingerprint(){if(draft.faces.length<3){alert("Face muna boss! Kailangan 3/3 bago fingerprint.");return;}try{if(window.PublicKeyCredential){let cred=await navigator.credentials.create({publicKey:{challenge:new Uint8Array(32),rp:{name:"Biometric"},user:{id:new Uint8Array(16),name:draft.name,displayName:draft.name},pubKeyCredParams:[{alg:-7,type:"public-key"}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required"},timeout:60000,attestation:"none"}}).catch(()=>null);if(cred){draft.finger=true;}else{draft.finger=confirm("Ilagay fingerprint mo. OK kung nag-match?");}}else{draft.finger=confirm("Ilagay fingerprint mo. OK kung nag-match?");}}catch(e){draft.finger=confirm("Ilagay fingerprint mo. OK kung nag-match?");}
+document.getElementById('fingerStatus').innerHTML=draft.finger?`<div class="ok">✅ FINGERPRINT ENROLLED - ${draft.name}</div>`:`<div class="fail">❌ Fingerprint Failed - Ulitin mo</div>`;if(draft.finger){markStep('step3',true);document.getElementById('step4').classList.add('active');}updateReview();}
+function updateReview(){document.getElementById('reviewBox').innerHTML=`<b>${draft.name||"(Walang pangalan pa)"}</b><br>${draft.pos} - ₱${RATES[draft.pos]}/day - ${draft.type} ${draft.contractEnd?` - Contract: ${draft.contractEnd}`:""}<br>🧑 Face: ${draft.faces.length}/3 ${draft.faces.length===3?"✅":"❌"}<br>👆 Fingerprint: ${draft.finger?"✅ Enrolled":"❌ Wala pa"}`;}
+function saveEmployee(){if(!draft.name){alert("Step 1 muna!");return;}if(draft.faces.length<3){alert("Kailangan 3/3 Face! Ngayon "+draft.faces.length+"/3 pa lang.");return;}if(!draft.finger){if(!confirm("Walang fingerprint. I-save mo pa rin? Mas safe kung may fingerprint."))return;}
+// Check duplicate name
+if(employees.some(e=>e.name.toLowerCase()===draft.name.toLowerCase())){if(!confirm("May kapangalan na si "+draft.name+". I-save pa rin?"))return;}
+let status="Active";if(draft.type==="Indo"&&draft.contractEnd&&draft.contractEnd<new Date().toISOString().split('T')[0])status="EXPIRED - CONTRACT COMPLETE";
+employees.push({id:nextId++,name:draft.name,pos:draft.pos,type:draft.type,contractEnd:draft.contractEnd,status,faces:draft.faces,finger:draft.finger,photo:draft.photo});
+saveToStorage();render();alert("✅ SAVED NA SI "+draft.name+"! Naka-save na kahit i-refresh mo. Pwede ka na mag-register ng next.");resetForm();}
+function resetForm(){draft={name:"",pos:"Regular",type:"Pinoy",contractEnd:"",faces:[],facePhotos:[],finger:false,photo:""};document.getElementById('regName').value="";document.getElementById('faceShots').innerHTML="";document.getElementById('faceBar').style.width="0%";document.getElementById('faceStatus').innerHTML="";document.getElementById('fingerStatus').innerHTML="";['step1','step2','step3','step4'].forEach(s=>document.getElementById(s).classList.remove('done','active'));document.getElementById('step1').classList.add('active');updateReview();}
+function deleteEmp(id){if(confirm("Burahin mo si employee na to?")){employees=employees.filter(e=>e.id!==id);saveToStorage();render();}}
+function render(){if(employees.length===0){document.getElementById('empList').innerHTML="<div class='small'>Wala pa.</div>";return;}let h=`<table><tr><th>Photo</th><th>Name</th><th>Face</th><th>Finger</th><th></th></tr>`;employees.forEach(e=>{let b=e.status.includes("EXPIRED")?`<span class="badge expired">${e.status}</span>`:`<span class="badge active">ACTIVE</span>`;h+=`<tr><td>${e.photo?`<img class="thumb" src="${e.photo}">`:"No Photo"}</td><td>${e.name}<br><span class="small">${e.pos} - ₱${RATES[e.pos]}/day - ${e.type}</span><br>${b}</td><td>${e.faces.length>=3?"✅ 3/3":`❌ ${e.faces.length}/3`}</td><td>${e.finger?"✅":"❌"}</td><td><button class="btn-red" style="padding:6px;font-size:11px" onclick="deleteEmp(${e.id})">DELETE</button></td></tr>`;});h+=`</table>`;document.getElementById('empList').innerHTML=h;}
+function clearAll(){if(confirm("Burahin LAHAT? Hindi na maibabalik!")){employees=[];saveToStorage();render();}}
+render();updateReview();
+</script>
+</body>
+                                                                                                                                                           </html>
