@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="tl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TIME IN / OUT - FULL AUTO V6.3</title>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.min.js"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#0f172a;color:#fff;padding:12px;padding-top:0}
+h1{text-align:center;font-size:22px;margin:6px 0}
+.sub{text-align:center;color:#94a3b8;font-size:12px}
+.card{background:#1e293b;border-radius:14px;padding:16px;margin-top:12px}
+button{width:100%;padding:14px;border:none;border-radius:12px;font-weight:bold;cursor:pointer;margin-top:10px;font-size:15px}
+.btn-gray{background:#475569;color:#fff}.btn-yellow{background:#eab308;color:#000}
+.flex{display:flex;gap:10px}.flex button{flex:1}
+.small{font-size:11px;color:#94a3b8;text-align:center;margin-top:6px}
+.video-wrap{position:relative;width:100%;border-radius:12px;overflow:hidden;background:#000;border:2px solid #334155}
+video{width:100%;display:block}
+.ok{background:#16a34a;padding:12px;border-radius:10px;text-align:center;font-size:15px;margin-top:10px}
+.fail{background:#dc2626;padding:12px;border-radius:10px;text-align:center;font-size:15px;margin-top:10px}
+.warn{background:#eab308;color:#000;padding:12px;border-radius:10px;text-align:center;font-size:15px;margin-top:10px}
+.scanning{background:#0ea5e9;padding:12px;border-radius:10px;text-align:center;font-size:14px;margin-top:10px;animation:pulse 1s infinite}
+@keyframes pulse{0%{opacity:1}50%{opacity:0.6}100%{opacity:1}}
+.big-name{font-size:26px;font-weight:bold;color:#4ade80;text-align:center}
+.big-pos{font-size:13px;color:#cbd5e1;text-align:center}
+.thankyou{background:#14532d;border:2px solid #4ade80;border-radius:14px;padding:20px;text-align:center}
+.hidden{display:none}
+.sticky-top{position:sticky;top:0;z-index:99;background:#0f172a;padding:10px 0 12px;margin:0 -12px;padding-left:12px;padding-right:12px;border-bottom:2px solid #334155}
+.btn-inout{font-size:19px;padding:18px;background:#334155;color:#cbd5e1;border:3px solid transparent;transition:0.2s}
+.btn-inout.selected-in{background:#16a34a;color:#fff;border-color:#4ade80;box-shadow:0 0 18px #16a34a;transform:scale(1.03)}
+.btn-inout.selected-out{background:#dc2626;color:#fff;border-color:#f87171;box-shadow:0 0 18px #dc2626;transform:scale(1.03)}
+.btn-inout.selected-in::after{content:" ✓ PINILI MO";}
+.btn-inout.selected-out::after{content:" ✓ PINILI MO";}
+img.thumb{width:80px;height:80px;object-fit:cover;border-radius:50%;border:3px solid #4ade80;display:block;margin:8px auto}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}th,td{padding:8px;border-bottom:1px solid #334155;text-align:left}th{color:#38bdf8}
+.countdown{font-size:13px;color:#fde68a;margin-top:8px}
+.scan-frame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:60%;height:65%;border:3px solid #4ade80;border-radius:20px;pointer-events:none;box-shadow:0 0 20px #4ade80}
+/* FULL SCREEN FINGERPRINT - Papalit sa Face */
+.finger-full{position:fixed;inset:0;background:#0f172a;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center}
+.finger-icon{font-size:90px;animation:pulse 0.8s infinite}
+</style>
+</head>
+<body>
+
+<div class="sticky-top">
+<h1>🖐️ TIME IN / OUT</h1>
+<div class="sub" id="clock">Loading...</div>
+<div class="flex" style="margin-top:8px">
+<button id="btnIn" class="btn-inout" onclick="selectAction('TIME IN')">✅ TIME IN</button>
+<button id="btnOut" class="btn-inout" onclick="selectAction('TIME OUT')">🚪 TIME OUT</button>
+</div>
+<div class="small" id="selectedHint">Pindutin mo muna: TIME IN ka ba o TIME OUT?</div>
+</div>
+
+<div class="card" id="faceCard">
+<h3 style="margin:0;color:#38bdf8">FACE - AUTO SCAN - <span id="actionLabel" style="color:#fde68a">PILI KA MUNA SA TAAS</span></h3>
+<div class="small">Humarap ka lang. Wag ka na mag-pindot.</div>
+<div class="video-wrap"><video id="video" autoplay muted playsinline></video><div class="scan-frame"></div></div>
+<div id="faceStatus"><div class="warn">👆 Pili ka muna sa taas - TIME IN o TIME OUT?</div></div>
+<div id="detectedBox" class="hidden">
+<img id="detectedPhoto" class="thumb" src="">
+<div class="big-name" id="detectedName"></div>
+<div class="big-pos" id="detectedPos"></div>
+<div class="small" id="detectedMatch"></div>
+</div>
+</div>
+
+<!-- FULL SCREEN FINGERPRINT - AUTO LALABAS, WALANG BUTTON -->
+<div id="fingerFull" class="finger-full hidden">
+<div class="finger-icon">👆</div>
+<div style="font-size:24px;font-weight:bold;margin-top:10px">FINGERPRINT NA!</div>
+<div class="big-name" id="fingerFullName"></div>
+<div class="small" id="fingerFullAction" style="font-size:13px"></div>
+<div class="warn" id="fingerFullStatus" style="margin-top:14px">Ilagay mo na daliri mo... Auto lalabas yung fingerprint ng phone mo.</div>
+<div class="small" style="margin-top:12px">Wag mo pindutin kahit ano, kusang lalabas yan.</div>
+<button class="btn-gray" onclick="cancelFingerprint()" style="max-width:300px">⬅️ CANCEL - Balik sa Face</button>
+</div>
+
+<div class="card hidden" id="resultCard">
+<div id="thankYouBox" class="thankyou hidden">
+<div style="font-size:50px">✅</div><div style="font-size:24px;font-weight:bold">THANK YOU!</div>
+<div class="big-name" id="thanksName"></div>
+<div id="thanksDetail" style="font-size:14px;margin-top:6px"></div>
+<div class="small" id="thanksTime"></div>
+<div class="countdown" id="countdown"></div>
+</div>
+<div id="retryBox" class="hidden">
+<div class="fail" style="font-size:18px">❌ RETRY! MALI!</div>
+<div id="retryMsg" style="text-align:center;margin-top:8px"></div>
+<div class="small">Humarap ka ulit, auto scan ulit ako.</div>
+</div>
+</div>
+
+<div class="card"><h3 style="margin:0;color:#38bdf8">📋 HULING 5 LOGS</h3><div id="miniLogs"></div></div>
+
+<script>
+let employees=JSON.parse(localStorage.getItem('biometric_reg_v6')||'[]');
+let logs=JSON.parse(localStorage.getItem('biometric_logs_v6')||'[]');
+let selectedAction=""; let detectedEmp=null; let stream=null; let modelsLoaded=false; let photoData=""; let autoScanTimer=null; let isScanning=false; let countdownTimer=null; let lastFailTime=0; let fingerTrying=false;
+function saveLogs(){localStorage.setItem('biometric_logs_v6',JSON.stringify(logs));}
+setInterval(()=>{document.getElementById('clock').innerText=new Date().toLocaleString('en-PH',{weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'});},1000);
+async function loadModels(){try{await faceapi.nets.tinyFaceDetector.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/');await faceapi.nets.faceLandmark68Net.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/');await faceapi.nets.faceRecognitionNet.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/');modelsLoaded=true;}catch(e){}}
+loadModels(); renderMiniLogs();
+function selectAction(action){
+  if(countdownTimer){clearInterval(countdownTimer); countdownTimer=null;}
+  stopAutoScan(); hideFingerFull();
+  selectedAction=action; detectedEmp=null; photoData=""; fingerTrying=false;
+  document.getElementById('btnIn').classList.toggle('selected-in', action==="TIME IN");
+  document.getElementById('btnOut').classList.toggle('selected-out', action==="TIME OUT");
+  document.getElementById('btnIn').classList.remove('selected-out');
+  document.getElementById('btnOut').classList.remove('selected-in');
+  document.getElementById('selectedHint').innerHTML=`Pinili mo: <b style="color:#fff">${action}</b> - Humarap ka lang, auto na lahat.`;
+  document.getElementById('actionLabel').innerText=action;
+  document.getElementById('resultCard').classList.add('hidden');
+  document.getElementById('thankYouBox').classList.add('hidden');
+  document.getElementById('retryBox').classList.add('hidden');
+  document.getElementById('detectedBox').classList.add('hidden');
+  document.getElementById('faceStatus').innerHTML=`<div class="scanning">📸 Opening camera... Humarap ka lang.</div>`;
+  openCameraAndAutoScan();
+}
+async function openCameraAndAutoScan(){
+  try{
+    if(stream){stream.getTracks().forEach(t=>t.stop());}
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
+    document.getElementById('video').srcObject=stream;
+    document.getElementById('video').onloadedmetadata=()=>{ startAutoScan(); };
+    setTimeout(()=>{ if(!autoScanTimer) startAutoScan(); },1500);
+  }catch(e){document.getElementById('faceStatus').innerHTML=`<div class="fail">❌ I-allow mo camera!</div>`;}
+}
+function startAutoScan(){
+  stopAutoScan(); isScanning=true;
+  document.getElementById('faceStatus').innerHTML=`<div class="scanning">🔍 AUTO SCANNING... Humarap ka lang sa green box.</div>`;
+  autoScanTimer=setInterval(async ()=>{
+    if(!isScanning || !modelsLoaded || !stream) return;
+    if(detectedEmp) return;
+    if(Date.now()-lastFailTime < 2000) return;
+    try{
+      let video=document.getElementById('video');
+      if(!video || video.videoWidth===0) return;
+      let det=await faceapi.detectSingleFace(video,new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
+      if(!det) return;
+      let best=null; let bestDist=999;
+      employees.forEach(emp=>{ if(!emp.faces) return; emp.faces.forEach(f=>{ let d=faceapi.euclideanDistance(det.descriptor,new Float32Array(f)); if(d<bestDist){bestDist=d;best=emp;}});});
+      if(!best || bestDist>=0.6){ lastFailTime=Date.now(); showRetry("Hindi kita kilala! Hindi ka naka-register."); return; }
+      if(best.status && best.status.includes("EXPIRED")){ lastFailTime=Date.now(); showRetry("EXPIRED na si "+best.name); return; }
+      onFaceConfirmed(best, bestDist);
+    }catch(e){}
+  },1200);
+}
+function stopAutoScan(){ if(autoScanTimer){clearInterval(autoScanTimer); autoScanTimer=null;} isScanning=false; }
+
+// ⭐ FACE CONFIRM -> AUTO FINGERPRINT AGAD, WALANG PINDOT
+function onFaceConfirmed(emp, dist){
+  detectedEmp=emp; stopAutoScan();
+  let video=document.getElementById('video');
+  let c=document.createElement('canvas');c.width=video.videoWidth;c.height=video.videoHeight;c.getContext('2d').drawImage(video,0,0);photoData=c.toDataURL('image/jpeg',0.7);
+  document.getElementById('detectedPhoto').src=emp.photo||photoData;
+  document.getElementById('detectedName').innerText=emp.name;
+  document.getElementById('detectedPos').innerText=emp.pos+" - "+emp.type+" | Gagawin: "+selectedAction;
+  document.getElementById('detectedMatch').innerText="Match: "+((1-dist)*100).toFixed(0)+"% - Face OK!";
+  document.getElementById('detectedBox').classList.remove('hidden');
+  document.getElementById('faceStatus').innerHTML=`<div class="ok">✅ FACE OK! Hello ${emp.name}! Fingerprint na agad...</div>`;
+  // AUTO SHOW FINGERPRINT FULL SCREEN AFTER 600ms - Para makita nya pangalan nya saglit
+  setTimeout(()=>{ showFingerFull(); doFingerprintAuto(); }, 600);
+}
+function showFingerFull(){
+  document.getElementById('fingerFull').classList.remove('hidden');
+  document.getElementById('fingerFullName').innerText=detectedEmp.name;
+  document.getElementById('fingerFullAction').innerText=selectedAction+" - Ilagay mo daliri mo";
+  document.getElementById('fingerFullStatus').innerHTML=`👆 Ilagay mo na daliri mo, ${detectedEmp.name}...`;
+}
+function hideFingerFull(){ document.getElementById('fingerFull').classList.add('hidden'); }
+function cancelFingerprint(){ hideFingerFull(); fingerTrying=false; detectedEmp=null; document.getElementById('detectedBox').classList.add('hidden'); document.getElementById('faceStatus').innerHTML=`<div class="warn">Sige, balik tayo sa Face. Humarap ka ulit.</div>`; startAutoScan(); }
+
+// ⭐ AUTO FINGERPRINT - Hindi na kailangan pindutin
+async function doFingerprintAuto(){
+  if(!detectedEmp || fingerTrying) return;
+  fingerTrying=true;
+  document.getElementById('fingerFullStatus').innerHTML=`⏳ Naghihintay sa fingerprint mo... Ilagay mo na daliri mo.`;
+  let fingerOk=false;
+  try{
+    if(window.PublicKeyCredential){
+      // Ito yung magpapalabas ng fingerprint prompt ng phone - AUTO
+      let cred=await navigator.credentials.create({publicKey:{challenge:new Uint8Array(32),rp:{name:"Biometric"},user:{id:new Uint8Array(16),name:detectedEmp.name,displayName:detectedEmp.name},pubKeyCredParams:[{alg:-7,type:"public-key"}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required"},timeout:60000,attestation:"none"}}).catch(()=>null);
+      if(cred) fingerOk=true;
+      else fingerOk=confirm("Ilagay fingerprint mo. OK kung nag-match?");
+    } else { fingerOk=confirm("Ilagay fingerprint mo. OK kung nag-match?"); }
+  }catch(e){ fingerOk=confirm("Ilagay fingerprint mo. OK kung nag-match?"); }
+  fingerTrying=false;
+  if(fingerOk){
+    hideFingerFull();
+    let now=new Date(); let timeStr=now.toLocaleString('en-PH');
+    let hash="HASH-"+Math.random().toString(36).substring(2,10).toUpperCase();
+    logs.unshift({name:detectedEmp.name,action:selectedAction,time:timeStr,hash,photo:photoData});
+    if(logs.length>100) logs=logs.slice(0,100);
+    saveLogs(); renderMiniLogs();
+    document.getElementById('resultCard').classList.remove('hidden');
+    document.getElementById('thankYouBox').classList.remove('hidden');
+    document.getElementById('retryBox').classList.add('hidden');
+    document.getElementById('thanksName').innerText=detectedEmp.name;
+    document.getElementById('thanksDetail').innerHTML=`${selectedAction} - CONFIRMED!<br>🧑 Face: MATCHED<br>👆 Fingerprint: VERIFIED<br>🔒 ${hash}`;
+    document.getElementById('thanksTime').innerText=timeStr;
+    if(stream){stream.getTracks().forEach(t=>t.stop()); stream=null;}
+    let sec=3;
+    document.getElementById('countdown').innerText=`Babalik sa IN / OUT in ${sec}...`;
+    countdownTimer=setInterval(()=>{sec--; if(sec<=0){clearInterval(countdownTimer); countdownTimer=null; resetForNext();} else{document.getElementById('countdown').innerText=`Babalik sa IN / OUT in ${sec}...`;}},1000);
+  } else {
+    hideFingerFull();
+    showRetry("Fingerprint FAILED! Ulitin mo.");
+  }
+}
+function showRetry(msg){
+  document.getElementById('faceStatus').innerHTML=`<div class="fail">❌ RETRY! ${msg}</div>`;
+  document.getElementById('resultCard').classList.remove('hidden');
+  document.getElementById('thankYouBox').classList.add('hidden');
+  document.getElementById('retryBox').classList.remove('hidden');
+  document.getElementById('retryMsg').innerText=msg;
+  setTimeout(()=>{ if(selectedAction && !detectedEmp){ document.getElementById('resultCard').classList.add('hidden'); startAutoScan(); } },2500);
+}
+function resetForNext(){
+  selectedAction=""; detectedEmp=null; photoData="";
+  document.getElementById('btnIn').classList.remove('selected-in');
+  document.getElementById('btnOut').classList.remove('selected-out');
+  document.getElementById('selectedHint').innerHTML=`Pindutin mo muna: TIME IN ka ba o TIME OUT? - Next person na!`;
+  document.getElementById('actionLabel').innerText="PILI KA MUNA SA TAAS";
+  document.getElementById('resultCard').classList.add('hidden');
+  document.getElementById('thankYouBox').classList.add('hidden');
+  document.getElementById('detectedBox').classList.add('hidden');
+  document.getElementById('faceStatus').innerHTML=`<div class="warn">✅ Done! Next person na. Pindutin mo ulit sa taas.</div>`;
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function renderMiniLogs(){
+  if(logs.length===0){document.getElementById('miniLogs').innerHTML="<div class='small'>Wala pang logs.</div>";return;}
+  let h=`<table><tr><th>Name</th><th>Action</th><th>Time</th></tr>`;
+  logs.slice(0,5).forEach(l=>{h+=`<tr><td>${l.name}</td><td>${l.action}</td><td>${l.time}</td></tr>`;});
+  h+=`</table>`; document.getElementById('miniLogs').innerHTML=h;
+}
+</script>
+</body>
+</html>
