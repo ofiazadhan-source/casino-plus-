@@ -1,10 +1,9 @@
-
 <!DOCTYPE html>
 <html lang="tl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TIME IN / OUT - AUTO V6.6 FINAL</title>
+<title>TIME IN / OUT - AUTO V6.7 PROOF</title>
 <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.min.js"></script>
 <style>
 *{box-sizing:border-box;font-family:Arial,sans-serif}
@@ -13,7 +12,7 @@ h1{text-align:center;font-size:22px;margin:6px 0}
 .sub{text-align:center;color:#94a3b8;font-size:12px}
 .card{background:#1e293b;border-radius:14px;padding:16px;margin-top:12px}
 button{width:100%;padding:14px;border:none;border-radius:12px;font-weight:bold;cursor:pointer;margin-top:10px;font-size:15px}
-.btn-gray{background:#475569;color:#fff}.btn-yellow{background:#eab308;color:#000}
+.btn-gray{background:#475569;color:#fff}
 .flex{display:flex;gap:10px}.flex button{flex:1}
 .small{font-size:11px;color:#94a3b8;text-align:center;margin-top:6px}
 .video-wrap{position:relative;width:100%;border-radius:12px;overflow:hidden;background:#000;border:2px solid #334155}
@@ -34,11 +33,14 @@ video{width:100%;display:block}
 .btn-inout.selected-in::after{content:" ✓ PINILI MO";}
 .btn-inout.selected-out::after{content:" ✓ PINILI MO";}
 img.thumb{width:80px;height:80px;object-fit:cover;border-radius:50%;border:3px solid #4ade80;display:block;margin:8px auto}
-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}th,td{padding:8px;border-bottom:1px solid #334155;text-align:left}th{color:#38bdf8}
+img.thumb-big{width:110px;height:110px;object-fit:cover;border-radius:12px;border:3px solid #4ade80;display:block;margin:8px auto}
+img.log-thumb{width:40px;height:40px;object-fit:cover;border-radius:50%;border:2px solid #4ade80}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}th,td{padding:8px;border-bottom:1px solid #334155;text-align:left;vertical-align:middle}th{color:#38bdf8}
 .countdown{font-size:13px;color:#fde68a;margin-top:8px}
 .scan-frame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:60%;height:65%;border:3px solid #4ade80;border-radius:20px;pointer-events:none;box-shadow:0 0 20px #4ade80}
 .finger-full{position:fixed;inset:0;background:#0f172a;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center}
 .finger-icon{font-size:90px;animation:pulse 0.8s infinite}
+.proof-card{border:2px solid #4ade80;background:#14532d}
 </style>
 </head>
 <body>
@@ -65,7 +67,6 @@ table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}th,td{p
 </div>
 </div>
 
-<!-- ⭐ WALA NA DITO YUNG FINGERPRINT! Binura ko na sa HTML. Gagawin lang sya ng JS pag Face Confirm na. Kaya IMPOSIBLE na lumabas sya agad. -->
 <div id="fingerHolder"></div>
 
 <div class="card hidden" id="resultCard">
@@ -83,22 +84,28 @@ table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}th,td{p
 </div>
 </div>
 
-<div class="card"><h3 style="margin:0;color:#38bdf8">📋 HULING 5 LOGS</h3><div id="miniLogs"></div></div>
+<!-- ⭐ BAGO: LAST PROOF - Hindi nawawala, laging nandyan yung huling nag-bio -->
+<div class="card proof-card" id="proofCard">
+<h3 style="margin:0;color:#4ade80">📸 LAST PROOF - Huling Nag-Bio</h3>
+<div id="proofContent"><div class="small">Wala pang nag-bio ngayon.</div></div>
+</div>
+
+<div class="card"><h3 style="margin:0;color:#38bdf8">📋 HULING 5 LOGS - May Picture Na</h3><div id="miniLogs"></div></div>
 
 <script>
-// ⭐ FORCE HIDE - Pagka-load, siguraduhin walang Fingerprint
 document.getElementById('fingerHolder').innerHTML = "";
-console.log("V6.6 LOADED - Walang Fingerprint sa umpisa, Face muna");
-
 let employees=JSON.parse(localStorage.getItem('biometric_reg_v6')||'[]');
 let logs=JSON.parse(localStorage.getItem('biometric_logs_v6')||'[]');
+// ⭐ BAGO: Save yung last proof kahit mag-refresh
+let lastProof=JSON.parse(localStorage.getItem('biometric_last_proof')||'null');
 let selectedAction=""; let detectedEmp=null; let stream=null; let modelsLoaded=false; let photoData=""; let autoScanTimer=null; let isScanning=false; let countdownTimer=null; let lastFailTime=0;
 let faceConfirmed=false; let faceConfirmCount=0; let lastConfirmedName=""; let fingerTrying=false;
 
 function saveLogs(){localStorage.setItem('biometric_logs_v6',JSON.stringify(logs));}
+function saveProof(){localStorage.setItem('biometric_last_proof',JSON.stringify(lastProof));}
 setInterval(()=>{document.getElementById('clock').innerText=new Date().toLocaleString('en-PH',{weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'});},1000);
 async function loadModels(){try{await faceapi.nets.tinyFaceDetector.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/');await faceapi.nets.faceLandmark68Net.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/');await faceapi.nets.faceRecognitionNet.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/');modelsLoaded=true;}catch(e){}}
-loadModels(); renderMiniLogs();
+loadModels(); renderMiniLogs(); renderProof();
 
 function selectAction(action){
   if(countdownTimer){clearInterval(countdownTimer); countdownTimer=null;}
@@ -148,7 +155,6 @@ function startAutoScan(){
   },1200);
 }
 function stopAutoScan(){ if(autoScanTimer){clearInterval(autoScanTimer); autoScanTimer=null;} isScanning=false; }
-
 function onFaceConfirmed(emp, dist, det){
   if(faceConfirmed) return;
   if(lastConfirmedName !== emp.name){ faceConfirmCount=1; lastConfirmedName=emp.name; }
@@ -176,14 +182,8 @@ function onFaceConfirmed(emp, dist, det){
     else { document.getElementById('faceStatus').innerHTML=`<div class="ok">✅ FACE OK! Hello ${emp.name}! Fingerprint na in ${sec}...</div>`; }
   },1000);
 }
-
-// ⭐ BAGO: Gagawin lang yung Fingerprint pag Face Confirm na - Hindi sya naka-ready sa HTML
 function showFingerFull(){
-  if(!faceConfirmed || !detectedEmp || !detectedEmp.name || !selectedAction){
-    console.log("BLOCKED: Face hindi pa confirm");
-    return;
-  }
-  // Gawa tayo ng bago - may pangalan na talaga
+  if(!faceConfirmed || !detectedEmp || !detectedEmp.name || !selectedAction){ return; }
   document.getElementById('fingerHolder').innerHTML = `
     <div id="fingerFull" class="finger-full">
       <div class="finger-icon">👆</div>
@@ -221,6 +221,9 @@ async function doFingerprintAuto(){
     hideFingerFull();
     let now=new Date(); let timeStr=now.toLocaleString('en-PH');
     let hash="HASH-"+Math.random().toString(36).substring(2,10).toUpperCase();
+    // ⭐ SAVE PROOF - Hindi na mawawala
+    lastProof={name:detectedEmp.name,action:selectedAction,time:timeStr,hash,photo:photoData||detectedEmp.photo||""};
+    saveProof(); renderProof();
     logs.unshift({name:detectedEmp.name,action:selectedAction,time:timeStr,hash,photo:photoData});
     if(logs.length>100) logs=logs.slice(0,100);
     saveLogs(); renderMiniLogs();
@@ -248,6 +251,7 @@ function showRetry(msg){
   setTimeout(()=>{ if(selectedAction && !faceConfirmed){ document.getElementById('resultCard').classList.add('hidden'); startAutoScan(); } },2500);
 }
 function resetForNext(){
+  // ⭐ HINDI NA BINUBURA YUNG PROOF - Nandun pa rin yung picture mo
   selectedAction=""; detectedEmp=null; photoData=""; faceConfirmed=false; faceConfirmCount=0; lastConfirmedName="";
   hideFingerFull();
   document.getElementById('btnIn').classList.remove('selected-in');
@@ -256,14 +260,25 @@ function resetForNext(){
   document.getElementById('actionLabel').innerText="PILI KA MUNA SA TAAS";
   document.getElementById('resultCard').classList.add('hidden');
   document.getElementById('thankYouBox').classList.add('hidden');
-  document.getElementById('detectedBox').classList.add('hidden');
-  document.getElementById('faceStatus').innerHTML=`<div class="warn">✅ Done! Next person na. Pindutin mo ulit sa taas: TIME IN o TIME OUT?</div>`;
+  // ⭐ Yung detectedBox, hindi na hinahide - para makita pa rin yung huling mukha
+  // document.getElementById('detectedBox').classList.add('hidden'); - BINURA KO NA YAN
+  document.getElementById('faceStatus').innerHTML=`<div class="warn">✅ Done! Next person na. Pindutin mo ulit sa taas: TIME IN o TIME OUT? - Yung picture sa baba, yung huling nag-bio yan.</div>`;
   window.scrollTo({top:0,behavior:'smooth'});
+}
+// ⭐ BAGO: Ipakita yung Last Proof
+function renderProof(){
+  if(!lastProof){ document.getElementById('proofContent').innerHTML=`<div class="small">Wala pang nag-bio ngayon.</div>`; return; }
+  document.getElementById('proofContent').innerHTML=`
+    <img class="thumb-big" src="${lastProof.photo||''}">
+    <div class="big-name">${lastProof.name}</div>
+    <div class="big-pos">${lastProof.action} - ${lastProof.time}</div>
+    <div class="small">🔒 ${lastProof.hash} - Ito yung proof na sya talaga nag-bio.</div>`;
 }
 function renderMiniLogs(){
   if(logs.length===0){document.getElementById('miniLogs').innerHTML="<div class='small'>Wala pang logs.</div>";return;}
-  let h=`<table><tr><th>Name</th><th>Action</th><th>Time</th></tr>`;
-  logs.slice(0,5).forEach(l=>{h+=`<tr><td>${l.name}</td><td>${l.action}</td><td>${l.time}</td></tr>`;});
+  // ⭐ BAGO: May Photo column na
+  let h=`<table><tr><th>Photo</th><th>Name</th><th>Action</th><th>Time</th></tr>`;
+  logs.slice(0,5).forEach(l=>{h+=`<tr><td>${l.photo?`<img class="log-thumb" src="${l.photo}">`:`-`}</td><td>${l.name}</td><td>${l.action}</td><td>${l.time}</td></tr>`;});
   h+=`</table>`; document.getElementById('miniLogs').innerHTML=h;
 }
 </script>
